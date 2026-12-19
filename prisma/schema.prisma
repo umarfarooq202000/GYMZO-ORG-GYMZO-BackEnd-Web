@@ -1,0 +1,72 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  phone     String       @unique
+  name      String?
+  email     String?
+  createdAt DateTime     @default(now()) @db.Timestamptz
+  updatedAt DateTime     @updatedAt @db.Timestamptz
+  sessions  Session[]
+  gyms      GymAccess[]
+}
+
+model OtpCode {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  phone      String
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @db.Timestamptz
+  consumedAt DateTime? @db.Timestamptz
+  createdAt  DateTime  @default(now()) @db.Timestamptz
+
+  @@index([phone, createdAt])
+}
+
+model Session {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  tokenHash String   @unique
+  expiresAt DateTime @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Gym {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  slug      String      @unique
+  name      String
+  createdAt DateTime    @default(now()) @db.Timestamptz
+  updatedAt DateTime    @updatedAt @db.Timestamptz
+  access    GymAccess[]
+}
+
+enum GymRole {
+  MEMBER
+  OWNER
+}
+
+/// Member and owner are roles at a gym, not on the user, so one person can be
+/// a member of one gym and own another.
+model GymAccess {
+  userId    String   @db.Uuid
+  gymId     String   @db.Uuid
+  role      GymRole
+  createdAt DateTime @default(now()) @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gym       Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@id([userId, gymId, role])
+  @@index([gymId])
+}
